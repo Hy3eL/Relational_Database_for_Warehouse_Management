@@ -1,16 +1,6 @@
 USE warehouse_db;
 
-DROP VIEW IF EXISTS material_stock;
-DROP TRIGGER IF EXISTS check_issue_stock;
-DROP TRIGGER IF EXISTS check_return;
-DROP TRIGGER IF EXISTS no_issue_update;
-DROP TRIGGER IF EXISTS no_line_update;
-DROP TRIGGER IF EXISTS no_line_delete;
-DROP TRIGGER IF EXISTS no_return_update;
-DROP TRIGGER IF EXISTS no_return_delete;
-DROP TRIGGER IF EXISTS no_receipt_update;
-DROP TRIGGER IF EXISTS no_receipt_delete;
-
+-- Current stock: initial + receipts - issues + returns
 CREATE VIEW material_stock AS
 SELECT m.material_code, m.material_name, m.minimum_stock,
     m.initial_stock
@@ -21,6 +11,9 @@ SELECT m.material_code, m.material_name, m.minimum_stock,
                 WHERE l.material_code = m.material_code), 0) AS available_stock
 FROM material m;
 
+DELIMITER //
+
+-- Rule: you cannot issue more than is in stock
 CREATE TRIGGER check_issue_stock BEFORE INSERT ON issue_line
 FOR EACH ROW
 BEGIN
@@ -30,6 +23,7 @@ BEGIN
     END IF;
 END//
 
+-- Rules: cannot return more than issued, or before the issue date
 CREATE TRIGGER check_return BEFORE INSERT ON material_return
 FOR EACH ROW
 BEGIN
@@ -47,6 +41,9 @@ BEGIN
     END IF;
 END//
 
+DELIMITER ;
+
+-- Rule: transaction history cannot be changed or deleted
 CREATE TRIGGER no_issue_update BEFORE UPDATE ON issue FOR EACH ROW
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'History cannot be changed';
 CREATE TRIGGER no_line_update BEFORE UPDATE ON issue_line FOR EACH ROW
